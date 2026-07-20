@@ -1,8 +1,8 @@
 import https from "https";
 import OpenAI from "openai";
-import { zodResponseFormat } from "openai/helpers/zod";
-import { ResumeSchema, ResumeData } from "../schemas/resume.schema";
+import { ResumeData } from "../schemas/resume.schema";
 import { SYSTEM_PROMPT } from "../prompts/resume.prompt";
+import { toolRegistry } from "../tools";
 
 export class OpenAiService {
   private static getClient(): OpenAI {
@@ -22,7 +22,7 @@ export class OpenAiService {
   }
 
   /**
-   * Parses the raw resume text into structured JSON matching the ResumeSchema.
+   * Parses the raw resume text into structured JSON matching the ResumeSchema using Tool Registration.
    * Retries once on schema validation or network failures.
    */
   public static async parseResume(resumeText: string): Promise<ResumeData> {
@@ -30,12 +30,16 @@ export class OpenAiService {
     const maxAttempts = 2;
     let lastError: any = null;
 
+    // Obtain registered tools from ToolRegistry
+    const registeredTools = toolRegistry.getOpenAiTools();
+    const targetToolName = "parse_resume";
+
     while (attempts < maxAttempts) {
       attempts++;
       try {
         const openai = this.getClient();
         
-        // Use OpenAI Structured Outputs feature
+        // Use OpenAI Chat Completions with registered tools from ToolRegistry
         const completion = await openai.beta.chat.completions.parse({
           model: "gpt-4o-mini",
           messages: [
@@ -50,22 +54,25 @@ ${resumeText}
 """`,
             },
           ],
-          response_format: zodResponseFormat(ResumeSchema, "resume"),
+          tools: registeredTools,
+          tool_choice: { type: "function", function: { name: targetToolName } },
         });
 
-        const parsed = completion.choices[0].message.parsed;
-        
-        if (!parsed) {
-          throw new Error("OpenAI returned an empty response or parsing failed.");
+        const toolCall = completion.choices[0].message.tool_calls?.[0];
+        if (!toolCall) {
+          throw new Error("OpenAI returned an empty response or no tool call was executed.");
         }
 
-        // Validate the structure manually just in case, using our Zod schema
-        const validationResult = ResumeSchema.safeParse(parsed);
-        if (!validationResult.success) {
-          throw new Error(`Zod validation failed: ${validationResult.error.message}`);
-        }
+        const toolName = toolCall.function.name;
+        const parsedArguments = toolCall.function.parsed_arguments;
 
-        return validationResult.data;
+        // Execute the tool call via ToolRegistry
+        const result = await toolRegistry.executeToolCall<ResumeData>(
+          toolName,
+          parsedArguments
+        );
+
+        return result;
       } catch (error: any) {
         lastError = error;
         console.warn(`OpenAI parse attempt ${attempts} failed: ${error.message}`);

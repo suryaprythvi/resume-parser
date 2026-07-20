@@ -266,7 +266,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="font-extrabold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-500 bg-clip-text text-transparent dark:from-purple-400 dark:to-indigo-400">
-                ANTIGRAVITY PARSER
+                AI RESUME PARSER
               </h1>
               <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">
                 AI-Powered ATS Extraction Engine
@@ -918,7 +918,7 @@ export default function App() {
 
       {/* Mini Footer */}
       <footer className="py-6 mt-auto border-t border-zinc-200/50 dark:border-zinc-800/40 text-center text-xs text-zinc-500 bg-white/40 dark:bg-zinc-950/20 backdrop-blur-sm">
-        <p>Created by pairs. Powered by DeepMind Antigravity AI.</p>
+        <p>Created by pairs. Powered by Advanced AI.</p>
       </footer>
     </div>
   );
